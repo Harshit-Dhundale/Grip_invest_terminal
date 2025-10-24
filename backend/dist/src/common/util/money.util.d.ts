@@ -1,0 +1,13 @@
+import { Prisma } from '@prisma/client';
+type DecLike = number | string | Prisma.Decimal;
+export declare function toDecimal(v: DecLike): Prisma.Decimal;
+export declare function add(a: DecLike, b: DecLike): Prisma.Decimal;
+export declare function sub(a: DecLike, b: DecLike): Prisma.Decimal;
+export declare function mul(a: DecLike, b: DecLike): Prisma.Decimal;
+export declare function div(a: DecLike, b: DecLike): Prisma.Decimal;
+export declare function cmp(a: DecLike, b: DecLike): number;
+export declare function round2(a: DecLike): Prisma.Decimal;
+export declare function asNumber(a: DecLike): number;
+export declare function formatINR(a: DecLike): string;
+export declare function formatIndian(a: DecLike): string;
+export {};

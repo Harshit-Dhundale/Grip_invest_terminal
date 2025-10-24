@@ -1,0 +1,291 @@
+{
+  "info": {
+    "_postman_id": "8e2c1c3b-8f2a-45a7-9b51-6a9a0b60f0aa",
+    "name": "GripInvest Backend (API)",
+    "schema": "https://schema.getpostman.com/collection/json/v2.1.0/collection.json",
+    "description": "Postman collection for the GripInvest Mini Investment Platform backend."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api", "type": "string" },
+    { "key": "authToken", "value": "", "type": "string" },
+    { "key": "adminEmail", "value": "admin@gripinvest.in", "type": "string" },
+    { "key": "productId", "value": "", "type": "string" },
+    { "key": "userId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST /auth/signup",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Grip\",\n  \"last_name\": \"User\",\n  \"email\": \"user1@example.com\",\n  \"password\": \"StrongPassw0rd!\",\n  \"risk_appetite\": \"moderate\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/signup", "host": ["{{baseUrl}}"], "path": ["auth","signup"] }
+          }
+        },
+        {
+          "name": "POST /auth/login (set authToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.token) {",
+                  "  pm.collectionVariables.set('authToken', json.token);",
+                  "  pm.test('Saved authToken', function(){ pm.expect(pm.collectionVariables.get('authToken')).to.be.a('string'); });",
+                  "  if (json.user && json.user.id) { pm.collectionVariables.set('userId', json.user.id); }",
+                  "} else {",
+                  "  pm.test('Token missing in response', function(){ pm.expect(false).to.be.true; });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user1@example.com\",\n  \"password\": \"StrongPassw0rd!\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth","login"] }
+          }
+        },
+        {
+          "name": "POST /auth/request-password-reset",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"user1@example.com\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth/request-password-reset", "host": ["{{baseUrl}}"], "path": ["auth","request-password-reset"] }
+          }
+        },
+        {
+          "name": "POST /auth/reset-password",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user1@example.com\",\n  \"otp\": \"123456\",\n  \"newPassword\": \"NewStrongPassw0rd!\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/reset-password", "host": ["{{baseUrl}}"], "path": ["auth","reset-password"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{authToken}}", "type": "string" } ] },
+      "item": [
+        {
+          "name": "GET /products (public)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function(){ pm.response.to.have.status(200); });",
+                  "let data;",
+                  "try { data = pm.response.json(); } catch (e) { data = null; }",
+                  "pm.test('Body is JSON', function(){ pm.expect(data).to.be.an('object'); });",
+                  "// Capture first product id for later requests",
+                  "if (data && data.items && data.items[0]) {",
+                  "  pm.collectionVariables.set('productId', data.items[0].id);",
+                  "  pm.test('Saved productId', function(){ pm.expect(pm.collectionVariables.get('productId')).to.be.a('string'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/products", "host": ["{{baseUrl}}"], "path": ["products"] }
+          }
+        },
+        {
+          "name": "GET /products/recommend",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/products/recommend", "host": ["{{baseUrl}}"], "path": ["products","recommend"] }
+          }
+        },
+        {
+          "name": "POST /products (admin only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// With a non-admin token, expect 401 or 403",
+                  "pm.test('Admin-only endpoint blocked', function(){",
+                  "  pm.expect([401,403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Corporate Bond B\",\n  \"investment_type\": \"bond\",\n  \"tenure_months\": 18,\n  \"annual_yield\": 10.25,\n  \"risk_level\": \"moderate\",\n  \"min_investment\": 5000\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/products", "host": ["{{baseUrl}}"], "path": ["products"] }
+          }
+        },
+        {
+          "name": "PATCH /products/:id (admin only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// With a non-admin token, expect 401 or 403",
+                  "pm.test('Admin-only endpoint blocked', function(){",
+                  "  pm.expect([401,403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"description\": \"Updated description via Postman\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "{{productId}}"]
+            }
+          }
+        },
+        {
+          "name": "DELETE /products/:id (admin only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// With a non-admin token, expect 401 or 403",
+                  "pm.test('Admin-only endpoint blocked', function(){",
+                  "  pm.expect([401,403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/products/{{productId}}", "host": ["{{baseUrl}}"], "path": ["products","{{productId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallet",
+      "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{authToken}}", "type": "string" } ] },
+      "item": [
+        {
+          "name": "GET /wallet",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/wallet", "host": ["{{baseUrl}}"], "path": ["wallet"] } }
+        },
+        {
+          "name": "POST /wallet/topup",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 25000\n}" },
+            "url": { "raw": "{{baseUrl}}/wallet/topup", "host": ["{{baseUrl}}"], "path": ["wallet","topup"] }
+          }
+        }
+        
+        
+      ]
+    },
+    {
+      "name": "Investments",
+      "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{authToken}}", "type": "string" } ] },
+      "item": [
+        {
+          "name": "POST /investments (invest)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": \"{{productId}}\",\n  \"amount\": 6000\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/investments", "host": ["{{baseUrl}}"], "path": ["investments"] }
+          }
+        },
+        {
+          "name": "GET /investments/portfolio",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/investments/portfolio", "host": ["{{baseUrl}}"], "path": ["investments","portfolio"] } }
+        }
+      ]
+    },
+    {
+      "name": "Logs",
+      "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{authToken}}", "type": "string" } ] },
+      "item": [
+        {
+          "name": "GET /logs (by userId/email)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/logs?userId={{userId}}&email=",
+              "host": ["{{baseUrl}}"],
+              "path": ["logs"],
+              "query": [ { "key": "userId", "value": "{{userId}}" }, { "key": "email", "value": "" } ]
+            }
+          }
+        },
+        {
+          "name": "GET /logs/summary",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/logs/summary?userId={{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["logs","summary"],
+              "query": [ { "key": "userId", "value": "{{userId}}" } ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

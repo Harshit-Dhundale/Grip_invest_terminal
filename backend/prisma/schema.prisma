@@ -1,0 +1,152 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum RiskAppetite {
+  low
+  moderate
+  high
+}
+
+enum InvestmentType {
+  bond
+  fd
+  mf
+  etf
+  other
+}
+
+enum RiskLevel {
+  low
+  moderate
+  high
+}
+
+enum InvestmentStatus {
+  active
+  matured
+  cancelled
+}
+
+enum HttpMethod {
+  GET
+  POST
+  PUT
+  DELETE
+}
+
+model users {
+  id            String       @id @default(uuid()) @db.Char(36)
+  first_name    String       @db.VarChar(100)
+  last_name     String?      @db.VarChar(100)
+  email         String       @unique @db.VarChar(255)
+  password_hash String       @db.VarChar(255)
+  risk_appetite RiskAppetite @default(moderate)
+  created_at    DateTime     @default(now())
+  updated_at    DateTime     @updatedAt
+
+  investments investments[]
+  wallet      wallets?
+  resetTokens password_reset_tokens[]
+  logs        transaction_logs[]
+
+  @@index([email])
+}
+
+model wallets {
+  id      String  @id @default(uuid()) @db.Char(36)
+  user_id String  @unique @db.Char(36)
+  balance Decimal @default(0.00) @db.Decimal(12, 2)
+
+  user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model investment_products {
+  id              String         @id @default(uuid()) @db.Char(36)
+  name            String         @db.VarChar(255)
+  investment_type InvestmentType
+  tenure_months   Int
+  annual_yield    Decimal        @db.Decimal(5, 2)
+  risk_level      RiskLevel
+  min_investment  Decimal        @default(1000.00) @db.Decimal(12, 2)
+  max_investment  Decimal?       @db.Decimal(12, 2)
+  description     String?
+  created_at      DateTime       @default(now())
+  updated_at      DateTime       @updatedAt
+
+  investments investments[]
+
+  @@index([investment_type])
+  @@index([risk_level])
+  @@index([annual_yield])
+}
+
+model investments {
+  id              String           @id @default(uuid()) @db.Char(36)
+  user_id         String           @db.Char(36)
+  product_id      String           @db.Char(36)
+  amount          Decimal          @db.Decimal(12, 2)
+  invested_at     DateTime         @default(now())
+  status          InvestmentStatus @default(active)
+  expected_return Decimal?         @db.Decimal(12, 2)
+  maturity_date   DateTime?
+
+  user    users               @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  product investment_products @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, status])
+  @@index([product_id])
+  @@index([invested_at])
+}
+
+model transaction_logs {
+  id            BigInt     @id @default(autoincrement())
+  user_id       String?    @db.Char(36)
+  email         String?    @db.VarChar(255)
+  endpoint      String
+  http_method   HttpMethod
+  status_code   Int
+  error_message String?
+  created_at    DateTime   @default(now())
+
+  user users? @relation(fields: [user_id], references: [id])
+
+  @@index([user_id])
+  @@index([email, created_at])
+  @@index([created_at])
+}
+
+model password_reset_tokens {
+  id            String    @id @default(uuid()) @db.Char(36)
+  user_id       String    @db.Char(36)
+  otp_hash      String    @db.VarChar(255)
+  expires_at    DateTime
+  used_at       DateTime?
+  attempt_count Int       @default(0)
+  created_at    DateTime  @default(now())
+
+  user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([expires_at])
+}
+
+model idempotency_keys {
+  id          String     @id @default(uuid()) @db.Char(36)
+  key         String     @unique @db.VarChar(128)
+  user_id     String?    @db.Char(36)
+  endpoint    String
+  http_method HttpMethod
+  status_code Int
+  response    Json
+  created_at  DateTime   @default(now())
+
+  @@index([user_id])
+  @@index([endpoint, http_method])
+}
